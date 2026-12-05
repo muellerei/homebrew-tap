@@ -13,4 +13,4 @@ wifinap install
 
 The formulae build from source with the Command Line Tools; Xcode is not needed.
 
-Every formula change goes through a pull request. CI builds and tests the formula on macOS 15 (Apple silicon and Intel) and macOS 26 before it is merged.
+Every formula change goes through a pull request. CI builds and tests the formula on macOS 15 and macOS 26 (Apple silicon) before it is merged.

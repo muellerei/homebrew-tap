@@ -20,11 +20,14 @@ jobs:
   test-bot:
     # A build from source takes about a minute; without a limit a hung job holds a runner for 6 hours.
     timeout-minutes: 30
-    # The same pinned images as wifinap's own CI, so an install is tried on more than one macOS.
+    # Pinned Apple silicon images, so an install is tried on more than one macOS. No Intel row:
+    # Homebrew rates Intel macOS as Tier 3 without CI coverage, and on macos-15-intel
+    # `brew style` produced no output for 27 minutes until the job limit cancelled it.
+    # wifinap's own CI still builds and tests on Intel.
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, macos-26]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     permissions:
       actions: read
