@@ -1,0 +1,23 @@
+# Not in the repository: specs, notes, working material
+local/
+
+# Agent working instructions: names local paths and habits that have no
+# business in a published repository.
+CLAUDE.md
+.claude/
+.omp/
+
+# Credentials
+.env
+.env.*
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+
+# Logs
+*.log
