@@ -1,8 +1,8 @@
 class Wifinap < Formula
   desc "Switch Wi-Fi, Bluetooth and sound off when the MacBook lid closes"
   homepage "https://github.com/muellerei/wifinap"
-  url "https://github.com/muellerei/wifinap/archive/refs/tags/v0.1.0-beta.1.tar.gz"
-  sha256 "96c3d161ac4d743bc765e52f597f47860e1504e4a8fb10ab333527e13e719023"
+  url "https://github.com/muellerei/wifinap/releases/download/v0.1.0-beta.2/wifinap-0.1.0-beta.2.tar.gz"
+  sha256 "fe1cad2f3c27c5bd7ca4bc66b8d01af42100173518827b8ba67e39ee26670fe5"
   license "MIT"
   head "https://github.com/muellerei/wifinap.git", branch: "main"
 
@@ -31,7 +31,7 @@ class Wifinap < Formula
   end
 
   test do
-    assert_match "wifinap", shell_output("#{bin}/wifinap 2>&1", 2)
+    assert_equal "wifinap #{version}", shell_output("#{bin}/wifinap --version").strip
     assert_match "Info.plist entries=", shell_output("codesign -dvv #{bin}/wifinap 2>&1")
   end
 end
