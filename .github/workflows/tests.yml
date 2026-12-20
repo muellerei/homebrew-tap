@@ -68,3 +68,68 @@ jobs:
           TESTING_FORMULAE: ${{ steps.packages-detect.outputs.testing_formulae }}
           ADDED_FORMULAE: ${{ steps.packages-detect.outputs.added_formulae }}
           DELETED_FORMULAE: ${{ steps.packages-detect.outputs.deleted_formulae }}
+
+  # The core of tokentempo as a user gets it: install from the tap, set up, check, remove. The runner is a
+  # fresh machine with its own Homebrew and its own home, so nothing here touches anyone's installation.
+  # The tap is the checkout of this run (setup-homebrew taps it), so a pull request installs its own formula.
+  tokentempo-core:
+    # Generous until the first run is measured; set it from that run with some headroom.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Show which formula is installed
+        # Proof that `brew install` takes the version from this run: the tap is this checkout, and the
+        # version and url come out of brew itself.
+        run: |
+          test "$(git -C "$(brew --repository muellerei/tap)" rev-parse HEAD)" = "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
+          brew info --json=v2 muellerei/tap/tokentempo | python3 -c 'import json,sys; f=json.load(sys.stdin)["formulae"][0]; print(f["versions"]["stable"], f["urls"]["stable"]["url"])'
+
+      - run: brew install muellerei/tap/tokentempo
+
+      - run: brew test muellerei/tap/tokentempo
+
+      - name: Set up the core
+        run: |
+          tokentempo setup --guard | tee "$RUNNER_TEMP/setup.txt"
+          grep -qx 'app: skipped (no app built)' "$RUNNER_TEMP/setup.txt"
+
+      - name: Doctor reports the installation without a warning
+        run: |
+          tokentempo doctor --json > "$RUNNER_TEMP/doctor.json"
+          python3 - "$RUNNER_TEMP/doctor.json" <<'PY'
+          import json, sys
+          checks = {c["id"]: c for c in json.load(open(sys.argv[1]))["checks"]}
+          # Only what setup is responsible for. A fresh user has no session logs, budget or MCP server yet.
+          bad = [i for i in ("install", "statusline", "hook", "guard") if checks[i]["status"] != "ok"]
+          assert not bad, {i: checks[i] for i in bad}
+          PY
+
+      - name: The origin is the Homebrew folder
+        # doctor --json carries no origin field; the install record is what the wrapper and doctor read.
+        run: |
+          python3 - "$HOME/Library/Application Support/tokentempo/install.json" "$(brew --prefix)/opt/tokentempo/libexec" <<'PY'
+          import json, sys
+          record = json.load(open(sys.argv[1]))
+          assert record["origin"] == "homebrew" and record["origin_path"] == sys.argv[2], record
+          PY
+
+      - name: After brew uninstall the wrapper still runs, and teardown removes everything
+        run: |
+          brew uninstall tokentempo
+          wrapper="$HOME/Library/Application Support/tokentempo/bin/tokentempo"
+          echo '{}' | "$wrapper" statusline
+          "$wrapper" teardown
+          test ! -e "$wrapper"
+          # `! grep` would not stop the step under `set -e`.
+          if grep -q tokentempo "$HOME/.claude/settings.json"; then exit 1; fi
