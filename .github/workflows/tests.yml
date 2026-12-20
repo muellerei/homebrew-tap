@@ -69,8 +69,9 @@ jobs:
           ADDED_FORMULAE: ${{ steps.packages-detect.outputs.added_formulae }}
           DELETED_FORMULAE: ${{ steps.packages-detect.outputs.deleted_formulae }}
 
-  # The core of tokentempo as a user gets it: install from the tap, set up, check, remove. The runner is a
-  # fresh machine with its own Homebrew and its own home, so nothing here touches anyone's installation.
+  # tokentempo as a user gets it, the core and the ready-built app: install from the tap, set up, check, remove.
+  # The runner is a fresh machine with its own Homebrew and its own home, so nothing here touches anyone's
+  # installation.
   # The tap is the checkout of this run (setup-homebrew taps it), so a pull request installs its own formula.
   tokentempo-core:
     # Generous until the first run is measured; set it from that run with some headroom.
@@ -102,7 +103,8 @@ jobs:
       - name: Set up the core
         run: |
           tokentempo setup --guard | tee "$RUNNER_TEMP/setup.txt"
-          grep -qx 'app: skipped (no app built)' "$RUNNER_TEMP/setup.txt"
+          # The app comes from the formula, so setup copies it instead of skipping the step.
+          grep -Eq '^app: .*/Applications/TokenTempo\.app ok$' "$RUNNER_TEMP/setup.txt"
 
       - name: Doctor reports the installation without a warning
         run: |
@@ -113,6 +115,38 @@ jobs:
           # Only what setup is responsible for. A fresh user has no session logs, budget or MCP server yet.
           bad = [i for i in ("install", "statusline", "hook", "guard") if checks[i]["status"] != "ok"]
           assert not bad, {i: checks[i] for i in bad}
+          PY
+
+      - name: The app is signed with the fixed identifier and nothing broke the signature
+        # Nothing here signs: the identifier and the signature come from the release workflow. This step shows
+        # that unpacking the zip and installing the keg left them intact, in the keg and in the copy setup made.
+        run: |
+          for app in "$(brew --prefix)/opt/tokentempo/libexec/TokenTempo.app" "$HOME/Applications/TokenTempo.app"; do
+            codesign -dv "$app" 2> "$RUNNER_TEMP/codesign.txt"
+            cat "$RUNNER_TEMP/codesign.txt"
+            grep -qx 'Identifier=io.github.muellerei.tokentempo' "$RUNNER_TEMP/codesign.txt"
+            grep -qx 'Signature=adhoc' "$RUNNER_TEMP/codesign.txt"
+            codesign --verify --deep --strict "$app"
+          done
+
+      - name: The app carries no quarantine mark, so macOS does not check it
+        # Written to a file first: with pipefail, `xattr | grep -q` can lose the match to a closed pipe.
+        run: |
+          for app in "$(brew --prefix)/opt/tokentempo/libexec/TokenTempo.app" "$HOME/Applications/TokenTempo.app"; do
+            xattr -lr "$app" > "$RUNNER_TEMP/xattr.txt"
+            cat "$RUNNER_TEMP/xattr.txt"
+            # `! grep` would not stop the step under `set -e`.
+            if grep -q com.apple.quarantine "$RUNNER_TEMP/xattr.txt"; then exit 1; fi
+          done
+
+      - name: The app has the version of the core
+        run: |
+          tokentempo json --no-costs > "$RUNNER_TEMP/json.json"
+          python3 - "$RUNNER_TEMP/json.json" "$HOME/Applications/TokenTempo.app/Contents/Info.plist" <<'PY'
+          import json, plistlib, sys
+          core = json.load(open(sys.argv[1]))["core_version"]
+          app = plistlib.load(open(sys.argv[2], "rb"))["CFBundleShortVersionString"]
+          assert app == core, (app, core)
           PY
 
       - name: The origin is the Homebrew folder
