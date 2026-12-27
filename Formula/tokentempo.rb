@@ -1,16 +1,16 @@
 class Tokentempo < Formula
   desc "Forecasts the weekly and 5-hour limits of a Claude subscription"
   homepage "https://github.com/muellerei/tokentempo"
-  url "https://github.com/muellerei/tokentempo/releases/download/v0.3.2/tokentempo-0.3.2.tar.gz"
-  sha256 "1b672ac12bc9f151bc5b42f3c1e2b2b65c374d24c7298d89c81a36a85b968dea"
+  url "https://github.com/muellerei/tokentempo/releases/download/v0.3.3/tokentempo-0.3.3.tar.gz"
+  sha256 "2e29d15726ee866f37f727eb24e9b6fd0475aa74a7c0a3b5888ce45c7e07b612"
   license "MIT"
 
   depends_on :macos
 
   # The app, built and signed by the release workflow (ad hoc, with a fixed identifier). Nothing is compiled here.
   resource "app" do
-    url "https://github.com/muellerei/tokentempo/releases/download/v0.3.2/TokenTempo-0.3.2-universal.zip"
-    sha256 "953a06039f1faff8c996697ca955d88e05732d0a2195ba6472fa06c656cea9f7"
+    url "https://github.com/muellerei/tokentempo/releases/download/v0.3.3/TokenTempo-0.3.3-universal.zip"
+    sha256 "9932c4b19ded6518a313d3d99cab7d7082808b459e290e0556da44b3703acf95"
   end
 
   def install
